@@ -5,12 +5,25 @@ import {
   PanelSectionRow,
   ToggleField,
   staticClasses,
+  showModal,
 } from "@decky/ui";
 import { useSyncExternalStore } from "react";
+import { version } from "../package.json";
 import { capture, deliver } from "./delivery";
+import {
+  gameLibrary,
+  hintsFor,
+  loadSettings,
+  type HintRequest,
+  type HintSettings,
+} from "./hints";
+import { HintPanel, WordDialog } from "./HintPanel";
 
 const start = callable<[], string>("start");
-const finish = callable<[string], { text?: string; error?: string }>("finish");
+const finish = callable<
+  [string, HintRequest?],
+  { text?: string; error?: string }
+>("finish");
 const cancel = callable<[], void>("cancel");
 const ru = navigator.language.startsWith("ru");
 const t = (en: string, r: string) => (ru ? r : en);
@@ -55,6 +68,11 @@ const languages = [
 
 export default definePlugin(() => {
   const key = "tinytalk.v1.";
+  const library = gameLibrary();
+  let modal: ReturnType<typeof showModal> | undefined;
+  let hints = loadSettings(key + "hints");
+  let request: HintRequest | undefined;
+  let lastContext = "";
   let lang =
     languages.find((x) => x.data === localStorage.getItem(key + "lang"))
       ?.data ?? (ru ? "ru" : "auto");
@@ -94,18 +112,33 @@ export default definePlugin(() => {
       const result = await pending;
       if (disposed) return;
       if (result !== "ok") return show(result);
-      const { text, error } = await finish(lang);
+      const { text, error } = await (request
+        ? finish(lang, request)
+        : finish(lang));
       if (disposed) return;
       if (!text) return show(error || "silent");
+      lastContext = !request
+        ? t("No hints", "Без подсказок")
+        : request.search
+          ? t("Search hints", "Подсказки для поиска")
+          : t("Text hints", "Подсказки для текста");
       if (target) show(await deliver(target, text, insert));
     } catch {
       show("engine");
     } finally {
+      request = undefined;
       target = null;
     }
   }
   function press(id: number, button: number, down: boolean) {
-    if (disposed || !enabled || button !== grip || status === "working") return;
+    if (
+      modal ||
+      disposed ||
+      !enabled ||
+      button !== grip ||
+      status === "working"
+    )
+      return;
     if (!down) {
       if (owner === id) void release();
       return;
@@ -114,10 +147,18 @@ export default definePlugin(() => {
     owner = id;
     target = capture();
     pending = start().catch(() => "mic");
+    lastContext = "";
+    try {
+      request = hintsFor(hints, target, library);
+    } catch {
+      // A broken Steam store must never interrupt the recording lifecycle.
+      request = undefined;
+    }
     show("recording");
     timer = window.setTimeout(() => {
       owner = null;
       target = null;
+      request = undefined;
       void cancel().catch(() => {});
       show("expired");
     }, 30000);
@@ -131,6 +172,35 @@ export default definePlugin(() => {
   function save(name: string, value: string | number | boolean) {
     localStorage.setItem(key + name, String(value));
     notify();
+  }
+  function saveHints(next: HintSettings) {
+    if (disposed || owner !== null || status === "working") return;
+    try {
+      localStorage.setItem(key + "hints", JSON.stringify(next));
+      hints = next;
+      lastContext = "";
+      notify();
+    } catch {
+      toaster.toast({
+        title: "TinyTalk",
+        body: t("Couldn't save hints", "Не удалось сохранить подсказки"),
+      });
+    }
+  }
+  function editWords() {
+    if (modal || disposed || owner !== null || status === "working") return;
+    const dialog = showModal(
+      <WordDialog
+        t={t}
+        words={hints.words}
+        save={(words) => saveHints({ ...hints, words })}
+      />,
+    );
+    modal = dialog;
+    const closed = () => {
+      if (modal === dialog) modal = undefined;
+    };
+    void dialog.ClosedPromise.then(closed, closed);
   }
   function Panel() {
     useSyncExternalStore(
@@ -151,6 +221,11 @@ export default definePlugin(() => {
               >
                 {enabled ? messages[status] : t("Paused", "Пауза")}
               </div>
+              {enabled && lastContext && !busy && (
+                <div style={{ fontSize: 13, marginTop: 4 }}>
+                  {t("Last recording", "Последняя запись")} · {lastContext}
+                </div>
+              )}
               <div style={{ fontSize: 13, marginTop: 5, opacity: 0.85 }}>
                 {t("Hold", "Удерживайте")}{" "}
                 {grips.find((x) => x.data === grip)?.label}
@@ -200,12 +275,24 @@ export default definePlugin(() => {
             />
           </PanelSectionRow>
         </PanelSection>
+        <HintPanel
+          t={t}
+          busy={busy}
+          prefs={hints}
+          games={library}
+          change={saveHints}
+          edit={editWords}
+        />
       </>
     );
   }
   return {
     name: "TinyTalk",
-    titleView: <div className={staticClasses.Title}>TinyTalk</div>,
+    titleView: (
+      <div className={staticClasses.Title}>
+        TinyTalk <span style={{ fontSize: 12, opacity: 0.72 }}>v{version}</span>
+      </div>
+    ),
     content: <Panel />,
     icon: (
       <svg viewBox="0 0 24 24" width="1em" height="1em">
@@ -220,6 +307,7 @@ export default definePlugin(() => {
     onDismount: () => {
       disposed = true;
       subscription?.unregister();
+      modal?.Close();
       window.clearTimeout(timer);
       void cancel().catch(() => {});
     },
