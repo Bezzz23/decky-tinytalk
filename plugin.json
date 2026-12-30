@@ -5,7 +5,7 @@
   "api_version": 1,
   "publish": {
     "tags": ["voice", "dictation", "accessibility", "offline"],
-    "description": "Hold a grip to dictate in English, Russian or Ukrainian. TinyASR runs entirely on your Deck.",
+    "description": "Hold a grip for offline dictation in English, Russian or Ukrainian. Recognize local Steam games and personal words.",
     "image": "https://raw.githubusercontent.com/Bezzz23/decky-tinytalk/main/assets/icon.png"
   }
 }

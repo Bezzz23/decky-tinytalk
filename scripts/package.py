@@ -1,6 +1,7 @@
 """Pack only runtime files and license notices, with pinned upstream models."""
 import gzip
 import json
+import struct
 from hashlib import sha256
 from pathlib import Path
 from subprocess import run
@@ -36,13 +37,22 @@ out = Path(f"TinyTalk-v{version}.zip")
 tmp = out.with_suffix(".tmp")
 with ZipFile(tmp, "w") as archive:
     for name in ("plugin.json", "package.json", "main.py", "dist/index.js",
-                 "LICENSE", "README.md", "README.ru.md", "assets/icon.png",
-                 "assets/Silero-MIT.txt", "assets/Voxtype-BSD.txt",
+                 "LICENSE", "README.md", "README.ru.md", "assets/icon.png", "assets/banner.png",
+                 "CONTRIBUTING.md", "CHANGELOG.md", "docs/recognition-hints.md",
+                 "assets/Rust-notices.txt", "assets/Silero-MIT.txt", "assets/Voxtype-BSD.txt",
                  "assets/Template-BSD.txt", "assets/Decky-LGPL.txt"):
         put(archive, name, Path(name).read_bytes())
     binary = Path("engine/target/x86_64-unknown-linux-musl/release/tinytalk").read_bytes()
     if binary[:5] != b"\x7fELF\x02" or binary[18:20] != b"\x3e\x00":
         raise ValueError("Expected an x86-64 ELF")
+    offset = struct.unpack_from("<Q", binary, 32)[0]
+    entry_size, count = struct.unpack_from("<HH", binary, 54)
+    if not count or any(struct.unpack_from("<I", binary, offset + i * entry_size)[0] == 3
+                        for i in range(count)):
+        raise ValueError("Expected a static worker without an ELF interpreter")
+    for path in (Path.home(), Path.cwd()):
+        if path != Path("/") and (str(path) + "/").encode() in binary:
+            raise ValueError("Local build path found in release worker")
     put(archive, "bin/tinytalk", binary, 0o755)
     for name in hashes:
         put(archive, "bin/" + name, model(name))
