@@ -1,0 +1,26 @@
+name: Steam Deck test report
+description: Share a successful test or tell us what got in the way.
+title: "[Deck test] "
+body:
+  - type: markdown
+    attributes:
+      value: "Try a short game title in Steam search. Please keep personal messages, audio, and credentials out of this public report."
+  - type: input
+    id: device
+    attributes:
+      label: Device and software
+      placeholder: LCD or OLED, SteamOS version and channel, Decky version, TinyTalk version
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Language, grip and microphone
+      placeholder: English, R4, built-in microphone
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened after you released the grip?
+      description: Include the target app, whether text appeared directly or via paste, and any error.
+    validations:
+      required: true

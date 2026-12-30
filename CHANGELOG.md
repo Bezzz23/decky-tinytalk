@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.0 · First preview
+## 0.1.0 · First release
 
 - Hold R4, L4, R5 or L5 to capture up to 30 seconds of speech.
 - Decode offline with the bundled English, Russian and Ukrainian TinyASR pack.

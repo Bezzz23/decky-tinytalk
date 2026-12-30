@@ -35,3 +35,7 @@ node_modules/
 **/target/
 **/__pycache__/
 *.gz
+
+!/.github/
+/.github/*
+!/.github/ISSUE_TEMPLATE/

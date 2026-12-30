@@ -1,12 +1,14 @@
 ![TinyTalk · Offline dictation for Steam Deck](assets/banner.png)
 
-# TinyTalk
+# TinyTalk · Offline voice typing for Steam Deck
 
 [Download v0.1.0](https://github.com/Bezzz23/decky-tinytalk/releases/download/v0.1.0/TinyTalk-v0.1.0.zip) · [На русском](README.ru.md) · [Testing guide](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
 
 **Experimental Decky plugin for Game Mode.** Hold **R4**, speak, then release. TinyTalk uses the Deck's default microphone and transcribes locally in English, Russian or Ukrainian. The voice model ships in the ZIP. No account, API key or network connection is needed for recognition.
 
-> **Hardware testing needed.** This preview has not been verified on SteamOS Stable or Beta. It is distributed on GitHub independently of the Decky Store. Most of the new code was generated with AI. See [testing and provenance](CONTRIBUTING.md).
+> **Hardware testing needed.** This release has not been verified on SteamOS Stable or Beta. It is distributed on GitHub independently of the Decky Store. Most of the new code was generated with AI. See [testing and provenance](CONTRIBUTING.md).
+
+[Share your Steam Deck test](https://github.com/Bezzz23/decky-tinytalk/issues/new?template=device-test.yml) · Try a game title in Steam search and tell us whether the words appeared directly or via paste.
 
 ## Install
 

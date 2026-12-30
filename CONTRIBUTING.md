@@ -1,4 +1,4 @@
-# Test a preview
+# Test a release
 
 Please report your Deck model, SteamOS version and channel, Steam client and Decky versions, input device, language, chosen grip and target app. Use a harmless test phrase. Leave out personal audio, credentials and clipboard contents.
 
@@ -18,4 +18,4 @@ The Python tests simulate the recorder and worker. The JavaScript test exercises
 
 ## Store status
 
-This is an independent preview. Most new plugin code was written by a generative AI assistant. The [Decky submission checklist](https://github.com/SteamDeckHomebrew/decky-plugin-database/blob/main/.github/PULL_REQUEST_TEMPLATE/plugin_addition.md) requires an authorship declaration this version cannot meet. Do not claim eligibility or device results without evidence.
+This is an independent release. Most new plugin code was written by a generative AI assistant. The [Decky submission checklist](https://github.com/SteamDeckHomebrew/decky-plugin-database/blob/main/.github/PULL_REQUEST_TEMPLATE/plugin_addition.md) requires an authorship declaration this version cannot meet. Do not claim eligibility or device results without evidence.
