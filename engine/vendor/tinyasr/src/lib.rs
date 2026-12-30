@@ -211,10 +211,12 @@ impl Models {
         let mut best: Option<(f32, Vec<crate::model::Token>, usize)> = None;
         for &l in langs {
             let t = self.asr.full(x, l, beam, serial_dec);
-            // A standalone game query has stronger context than a partial
-            // phrase inside a sentence. Keep the token probabilities intact.
+            // Reserve extra weight for exact, standalone search titles only.
+            // Close language scores can otherwise flip across CPU kernels.
+            // Never change a token's acoustic log-probability.
+            const SEARCH_TITLE_WEIGHT: f32 = 1.35;
             let extra = self.asr.bias.as_ref().filter(|b| b.prefer_title)
-                .map_or(0.0, |b| 1.2 * b.complete(t.iter().map(|k| k.id)));
+                .map_or(0.0, |b| SEARCH_TITLE_WEIGHT * b.complete(t.iter().map(|k| k.id)));
             let sc = if t.is_empty() { -1e9 } else { (t.iter().map(|k| k.logp).sum::<f32>() + extra) / t.len() as f32 };
             if best.as_ref().is_none_or(|b| sc > b.0) {
                 best = Some((sc, t, l));

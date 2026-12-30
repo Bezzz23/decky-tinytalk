@@ -2,9 +2,12 @@
 
 import array
 import json
+import os
 import random
 import struct
 import subprocess
+
+from unittest.mock import patch
 
 from lab import BIN, LAB, library, recognize
 
@@ -52,7 +55,13 @@ def check():
             dict(empty, words=["Witcher 3 = Витчер три"]),
         ]:
             assert recognize(BIN, "ru", pcm, hints)[0] == "Witcher 3"
-        print("Full Steam title, personal pronunciation and empty list passed")
+            assert recognize(BIN, "auto", pcm, hints)[0] == "Witcher 3"
+        # Tiny differences between vector and scalar kernels can flip the best
+        # language. The supplied spoken form should win in either case.
+        with patch.dict(os.environ, {"TINYASR_KERNEL": "scalar", "TINYASR_INT8": "scalar"}):
+            personal = dict(empty, words=["Witcher 3 = Витчер три"])
+            assert recognize(BIN, "auto", pcm, personal)[0] == "Witcher 3"
+        print("Full Steam title, personal pronunciation, language selection and empty list passed")
         audio = (pcm * 32)[: 32000 * 30]
         config = dict(empty, games=library(True), words=[f"Term {i}" for i in range(32)])
         text, ms = recognize(BIN, "ru", audio, config)
