@@ -36,6 +36,8 @@
 #[macro_use] // vec! in every module, also without std
 extern crate alloc;
 
+// TinyTalk 2026-12-30: optional phrase hints for full-context TDT.
+mod bias;
 mod compat;
 mod fbank;
 mod kernels;
@@ -142,6 +144,14 @@ impl Models {
         })
     }
 
+    /// Prefer complete phrases in TDT beam search. An empty slice disables hints.
+    pub fn set_hints(&mut self, phrases: &[String], weight: f32, prefer_title: bool) {
+        self.asr.bias = bias::Bias::new(&self.asr.pieces, phrases, weight);
+        if let Some(bias) = &mut self.asr.bias {
+            bias.prefer_title = prefer_title;
+        }
+    }
+
     /// Bind an optional `tinypar` paragraph / line-break model (`.tpar`, uncompressed). `None` disables paragraphing.
     pub fn set_para(&mut self, para: Option<&[u8]>) -> Result<(), &'static str> {
         self.para = match para {
@@ -201,7 +211,11 @@ impl Models {
         let mut best: Option<(f32, Vec<crate::model::Token>, usize)> = None;
         for &l in langs {
             let t = self.asr.full(x, l, beam, serial_dec);
-            let sc = if t.is_empty() { -1e9 } else { t.iter().map(|k| k.logp).sum::<f32>() / t.len() as f32 };
+            // A standalone game query has stronger context than a partial
+            // phrase inside a sentence. Keep the token probabilities intact.
+            let extra = self.asr.bias.as_ref().filter(|b| b.prefer_title)
+                .map_or(0.0, |b| 1.2 * b.complete(t.iter().map(|k| k.id)));
+            let sc = if t.is_empty() { -1e9 } else { (t.iter().map(|k| k.logp).sum::<f32>() + extra) / t.len() as f32 };
             if best.as_ref().is_none_or(|b| sc > b.0) {
                 best = Some((sc, t, l));
             }

@@ -1145,6 +1145,8 @@ const TDT_MAX_SYM: usize = 5;
 /// One beam-search hypothesis: decoder state, total log-probability, tokens.
 #[derive(Clone)]
 pub struct Hyp {
+    // TinyTalk 2026-12-30: track prefix credit independently of acoustic token probabilities.
+    hint: crate::bias::Cursor,
     dec: Decoding,
     logp: f32,
     toks: Vec<Token>,
@@ -1161,6 +1163,7 @@ struct DecConv2 {
 }
 
 pub struct Model {
+    pub(crate) bias: Option<crate::bias::Bias>,
     head: Option<Head>,
     embed: Option<Embed>,
     stacks: Vec<Stack>,
@@ -1590,6 +1593,7 @@ impl Model {
             pos_dim,
             left,
             chunk,
+            bias: None,
             pieces: core::mem::take(&mut w.pieces),
             langs,
             vad_on,
@@ -1924,7 +1928,7 @@ impl Model {
         }
     }
 
-    fn beam_tdt(&self, dur: &Linear, enc: &[f32], t: usize, lang: usize, beam: usize) -> Vec<Token> {
+    fn beam_tdt(&self, dur: &Linear, enc: &[f32], t: usize, lang: usize, beam: usize, hints: Option<&crate::bias::Bias>) -> Vec<Token> {
         let ep = self.joiner.enc.apply(enc, t);
         let mut ihc = IhCache::default();
         let (out, ids) = &self.joiner.out[lang];
@@ -1975,13 +1979,18 @@ impl Model {
                     let mut cand: Vec<(f32, usize, usize)> = Vec::new();
                     let mut order: Vec<usize> = (0..lt.len()).collect();
                     let kk = beam.min(order.len());
-                    order.select_nth_unstable_by(kk - 1, |a, b| lt[*b].total_cmp(&lt[*a]));
+                    // Score BEFORE the first pruning step. Retain the original token logp for language selection.
+                    let biased = hints.map(|bias| lt.iter().zip(ids).map(|(&lp, &id)| {
+                        lp + bias.adjustment(hy.hint, id)
+                    }).collect::<Vec<_>>());
+                    let rank = biased.as_ref().unwrap_or(&lt);
+                    order.select_nth_unstable_by(kk - 1, |a, b| rank[*b].total_cmp(&rank[*a]));
                     for &k in &order[..kk] {
                         for (d, &l) in ld.iter().enumerate() {
                             if ids[k] == 0 && d == 0 {
                                 continue;
                             }
-                            cand.push((hy.logp + lt[k] + l, k, d));
+                            cand.push((hy.logp + rank[k] + l, k, d));
                         }
                     }
                     let n = beam.min(cand.len());
@@ -1991,6 +2000,9 @@ impl Model {
                         let mut nh = hy.clone();
                         nh.logp = score;
                         if id != 0 {
+                            if let Some(bias) = hints {
+                                nh.hint = bias.step(hy.hint, id).0;
+                            }
                             nh.toks.push(Token { id, frame: i as u32, logp: lt[k] });
                             nh.pending = true;
                         }
@@ -2014,11 +2026,23 @@ impl Model {
                 if i + 1 >= t { push(&mut done, hy) } else { push(&mut buckets[i + 1], hy) }
             }
         }
+        if let Some(bias) = hints {
+            for hy in &mut done {
+                hy.logp += bias.finish(hy.hint);
+            }
+            // A temporary prefix can prune an ordinary word before we know
+            // it won't complete. Reuse the encoder output to restore unbiased
+            // text in that case, without re-reading audio or running VAD.
+            let winner = done.iter().max_by(|a, b| a.logp.total_cmp(&b.logp));
+            if !winner.is_some_and(|hy| bias.matched(hy.hint)) {
+                return self.beam_tdt(dur, enc, t, lang, beam, None);
+            }
+        }
         Model::best(&done)
     }
 
     fn start_beam(&self, lang: usize) -> Vec<Hyp> {
-        vec![Hyp { dec: Decoding::new(self, lang), logp: 0.0, toks: Vec::new(), pending: false }]
+        vec![Hyp { hint: Default::default(), dec: Decoding::new(self, lang), logp: 0.0, toks: Vec::new(), pending: false }]
     }
 
     fn best(hyps: &[Hyp]) -> Vec<Token> {
@@ -2093,7 +2117,7 @@ impl Model {
         let search = || {
             if beam > 1 {
                 if let Some(dur) = &self.dur {
-                    return self.beam_tdt(dur, enc, te, lang, beam);
+                    return self.beam_tdt(dur, enc, te, lang, beam, self.bias.as_ref());
                 }
                 let mut hyps = self.start_beam(lang);
                 self.beam_rnnt(enc, te, lang, &mut hyps, 0, beam);
