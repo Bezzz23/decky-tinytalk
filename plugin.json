@@ -1,0 +1,11 @@
+{
+  "name": "TinyTalk",
+  "author": "Bezzz23",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["voice", "dictation", "accessibility", "offline"],
+    "description": "Hold a grip to dictate in English, Russian or Ukrainian. TinyASR runs entirely on your Deck.",
+    "image": "https://raw.githubusercontent.com/Bezzz23/decky-tinytalk/main/assets/icon.png"
+  }
+}

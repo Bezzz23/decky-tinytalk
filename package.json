@@ -1,0 +1,38 @@
+{
+  "name": "decky-tinytalk",
+  "version": "0.1.0",
+  "type": "module",
+  "author": "Bezzz23",
+  "license": "GPL-3.0-or-later",
+  "repository": "https://github.com/Bezzz23/decky-tinytalk",
+  "scripts": {
+    "build": "rollup -c --forceExit",
+    "test": "tsc --noEmit && python3 -m unittest discover -s tests"
+  },
+  "devDependencies": {
+    "@decky/rollup": "^1.0.2",
+    "@decky/ui": "^5.0.4",
+    "@types/react": "19.1.1",
+    "@types/react-dom": "19.1.1",
+    "@types/react-router": "5.1.20",
+    "rollup": "^4.71.1",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@decky/api": "^1.2.0",
+    "tslib": "^2.9.1"
+  },
+  "pnpm": {
+    "peerDependencyRules": {
+      "ignoreMissing": [
+        "react",
+        "react-dom"
+      ]
+    },
+    "overrides": {
+      "@decky/rollup>@rollup/plugin-commonjs": "^29.0.0",
+      "@decky/rollup>rollup-plugin-delete": "^3.0.2"
+    }
+  },
+  "packageManager": "pnpm@9.15.9"
+}
