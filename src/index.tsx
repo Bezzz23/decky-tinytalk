@@ -7,7 +7,7 @@ import {
   staticClasses,
 } from "@decky/ui";
 import { useSyncExternalStore } from "react";
-import { copyText } from "./clipboard";
+import { capture, deliver } from "./delivery";
 
 const start = callable<[], string>("start");
 const finish = callable<[string], { text?: string; error?: string }>("finish");
@@ -22,6 +22,8 @@ const messages: Record<string, string> = {
     "Copied · paste with Ctrl+V",
     "Скопировано · вставьте через Ctrl+V",
   ),
+  routed: t("Sent to Steam keyboard", "Передано клавиатуре Steam"),
+  protected: t("Password field skipped", "Поле пароля пропущено"),
   inserted: t("Text inserted", "Текст вставлен"),
   short: t("Hold a little longer", "Удерживайте дольше"),
   silent: t("No speech detected", "Речь не обнаружена"),
@@ -51,16 +53,6 @@ const languages = [
   { data: "uk", label: "Українська" },
 ];
 
-function field() {
-  const e = document.activeElement;
-  return (e instanceof HTMLTextAreaElement ||
-    (e instanceof HTMLInputElement && ["text", "search"].includes(e.type))) &&
-    !e.disabled &&
-    !e.readOnly
-    ? e
-    : null;
-}
-
 export default definePlugin(() => {
   const key = "tinytalk.v1.";
   let lang =
@@ -72,7 +64,7 @@ export default definePlugin(() => {
   let insert = localStorage.getItem(key + "insert") !== "false";
   let enabled = localStorage.getItem(key + "enabled") !== "false";
   let owner: number | null = null;
-  let target: ReturnType<typeof field> = null;
+  let target: ReturnType<typeof capture> | null = null;
   let pending: Promise<string>;
   let timer: number;
   let disposed = false;
@@ -105,15 +97,7 @@ export default definePlugin(() => {
       const { text, error } = await finish(lang);
       if (disposed) return;
       if (!text) return show(error || "silent");
-      if (insert && target && field() === target && document.hasFocus()) {
-        try {
-          if (document.execCommand("insertText", false, text))
-            return show("inserted");
-        } catch {
-          /* clipboard fallback */
-        }
-      }
-      show((await copyText(text)) ? "copied" : "clipboard");
+      if (target) show(await deliver(target, text, insert));
     } catch {
       show("engine");
     } finally {
@@ -128,7 +112,7 @@ export default definePlugin(() => {
     }
     if (owner !== null) return;
     owner = id;
-    target = field();
+    target = capture();
     pending = start().catch(() => "mic");
     show("recording");
     timer = window.setTimeout(() => {
@@ -205,10 +189,10 @@ export default definePlugin(() => {
           </PanelSectionRow>
           <PanelSectionRow>
             <ToggleField
-              label={t("Insert in Steam", "Вставлять в Steam")}
+              label={t("Auto-insert", "Автовставка")}
               description={t(
-                "Other fields use the clipboard. Clipboard history may retain text.",
-                "В других полях используйте буфер обмена. Текст может остаться в его истории.",
+                "Uses the active field or Steam keyboard. Falls back to clipboard.",
+                "Ввод в активное поле или через клавиатуру Steam. Если не получится, текст попадёт в буфер.",
               )}
               checked={insert}
               disabled={busy}

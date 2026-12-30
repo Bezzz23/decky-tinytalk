@@ -28,7 +28,13 @@ globalThis.window = Object.assign(globalThis, {
       },
     },
   },
-  HTMLTextAreaElement: class {},
+  HTMLTextAreaElement: class {
+    tagName = "TEXTAREA";
+    type = "textarea";
+    ownerDocument = document;
+    addEventListener() {}
+    removeEventListener() {}
+  },
   HTMLInputElement: class {},
   SP_JSX: { jsx() {}, jsxs() {} },
   DFL: { staticClasses: {} },
@@ -38,15 +44,16 @@ globalThis.window = Object.assign(globalThis, {
       return field;
     },
     hasFocus: () => true,
-    createElement: () => ({ style: {}, focus() {}, select() {}, remove() {} }),
-    body: {
-      appendChild(el) {
-        copied = el.value;
-      },
-    },
     execCommand(cmd, _, value) {
       if (cmd === "insertText") inserted = value;
       return true;
+    },
+  },
+});
+Object.defineProperty(navigator, "clipboard", {
+  value: {
+    writeText: async (text) => {
+      copied = text;
     },
   },
 });

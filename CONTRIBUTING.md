@@ -14,7 +14,7 @@ Repeat on Stable and Beta. Record the observed result for each step.
 
 ## Current evidence
 
-The Python tests simulate the recorder and worker. The JavaScript test exercises the compiled frontend with Steam and Decky stubs. A native macOS build of the worker transcribed a synthetic Russian clip. None of these tests establish device compatibility.
+For 0.2.0, record the exact notification and whether the on-screen keyboard was open. Seven real Chrome field tests cover direct and fallback editing, rich text, focus changes, password protection and shadow DOM. The Python tests simulate the recorder and worker. The JavaScript test exercises the compiled frontend with Steam and Decky stubs. A native macOS build of the worker transcribed a synthetic Russian clip. None of these tests establish device compatibility.
 
 ## Store status
 
